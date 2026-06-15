@@ -9,8 +9,65 @@ const FRONTEND_DIR = path.join(__dirname, '..', 'frontend');
 
 const STATUS_FLOW = ['待分拣', '已分拣', '配送中', '已签收'];
 
+const DEFAULT_CATEGORIES = [
+  { id: 1, name: '蔬菜', status: 'active', createdAt: '2024-01-01T00:00:00.000Z' },
+  { id: 2, name: '肉禽水产', status: 'active', createdAt: '2024-01-01T00:00:00.000Z' },
+  { id: 3, name: '乳品烘焙', status: 'active', createdAt: '2024-01-01T00:00:00.000Z' },
+  { id: 4, name: '水果', status: 'active', createdAt: '2024-01-01T00:00:00.000Z' },
+  { id: 5, name: '粮油调味', status: 'active', createdAt: '2024-01-01T00:00:00.000Z' }
+];
+
+function initData() {
+  const data = {
+    categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),
+    categoryMappings: [],
+    suppliers: [
+      { id: 1, name: '青禾蔬菜合作社', contactName: '周青', phone: '13800010001', categoryId: 1, category: '蔬菜', settlementCycle: '周结' },
+      { id: 2, name: '海湾冷链配送', contactName: '林晓', phone: '13800010002', categoryId: 2, category: '肉禽水产', settlementCycle: '半月结' },
+      { id: 3, name: '晨光乳品仓', contactName: '许晨', phone: '13800010003', categoryId: 3, category: '乳品烘焙', settlementCycle: '月结' }
+    ],
+    products: [
+      { id: 1, supplierId: 1, name: '本地番茄 2斤装', categoryId: 1, category: '蔬菜', unit: '份', purchasePrice: 6.80, salePrice: 9.90, stock: 120, minStock: 30, status: 'active' },
+      { id: 2, supplierId: 1, name: '有机生菜 500g', categoryId: 1, category: '蔬菜', unit: '份', purchasePrice: 4.20, salePrice: 6.90, stock: 80, minStock: 25, status: 'active' },
+      { id: 3, supplierId: 2, name: '冷鲜鸡腿 1kg', categoryId: 2, category: '肉禽水产', unit: '份', purchasePrice: 18.00, salePrice: 25.90, stock: 45, minStock: 20, status: 'active' },
+      { id: 4, supplierId: 3, name: '原味酸奶 12杯', categoryId: 3, category: '乳品烘焙', unit: '箱', purchasePrice: 28.00, salePrice: 39.90, stock: 18, minStock: 20, status: 'active' }
+    ],
+    leaders: [
+      { id: 1, name: '李芳', community: '锦绣花园', phone: '13900020001', address: '锦绣花园北门自提点' },
+      { id: 2, name: '王敏', community: '星河湾', phone: '13900020002', address: '星河湾 3 栋架空层' }
+    ],
+    orders: []
+  };
+  writeData(data);
+  return data;
+}
+
 function readData() {
-  return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  if (!fs.existsSync(DATA_FILE)) {
+    return initData();
+  }
+  const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  if (!data.categories || !data.categories.length) {
+    data.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
+  }
+  if (!data.categoryMappings) {
+    data.categoryMappings = [];
+  }
+  return data;
+}
+
+function getCategoryName(data, categoryId) {
+  const category = data.categories.find(c => c.id === Number(categoryId));
+  return category ? category.name : '';
+}
+
+function getCategoryById(data, categoryId) {
+  return data.categories.find(c => c.id === Number(categoryId));
+}
+
+function isCategoryActive(data, categoryId) {
+  const category = getCategoryById(data, categoryId);
+  return category && category.status === 'active';
 }
 
 function writeData(data) {
@@ -78,6 +135,22 @@ function enrichOrder(order, data) {
   };
 }
 
+function buildCategoryDistribution(data) {
+  const distribution = new Map();
+  data.products.forEach(product => {
+    const categoryId = product.categoryId;
+    const categoryName = getCategoryName(data, categoryId) || product.category || '未分类';
+    const current = distribution.get(categoryId) || {
+      categoryId,
+      categoryName,
+      productCount: 0
+    };
+    current.productCount += 1;
+    distribution.set(categoryId, current);
+  });
+  return Array.from(distribution.values()).sort((a, b) => b.productCount - a.productCount);
+}
+
 function buildSummary(data) {
   const pendingOrders = data.orders.filter(order => order.status === '待分拣');
   const activeProducts = data.products.filter(product => product.status === 'active');
@@ -91,7 +164,8 @@ function buildSummary(data) {
     pendingPickCount: pendingOrders.length,
     totalSales: Number(totalSales.toFixed(2)),
     activeProductCount: activeProducts.length,
-    lowStockCount: lowStockProducts.length
+    lowStockCount: lowStockProducts.length,
+    categoryDistribution: buildCategoryDistribution(data)
   };
 }
 
@@ -106,10 +180,12 @@ function buildPickingList(data) {
         if (!product) {
           return;
         }
+        const categoryName = getCategoryName(data, product.categoryId) || product.category || '未分类';
         const current = rows.get(product.id) || {
           productId: product.id,
           productName: product.name,
-          category: product.category,
+          categoryId: product.categoryId || null,
+          category: categoryName,
           unit: product.unit,
           quantity: 0,
           orderCount: 0,
@@ -126,6 +202,28 @@ function buildPickingList(data) {
   return Array.from(rows.values()).sort((a, b) => b.quantity - a.quantity);
 }
 
+function buildPickingByCategory(data) {
+  const pickingList = buildPickingList(data);
+  const categoryMap = new Map();
+
+  pickingList.forEach(item => {
+    const categoryId = item.categoryId;
+    const current = categoryMap.get(categoryId) || {
+      categoryId,
+      categoryName: item.category,
+      quantity: 0,
+      orderCount: 0,
+      productCount: 0
+    };
+    current.quantity += item.quantity;
+    current.orderCount += item.orderCount;
+    current.productCount += 1;
+    categoryMap.set(categoryId, current);
+  });
+
+  return Array.from(categoryMap.values()).sort((a, b) => b.quantity - a.quantity);
+}
+
 function validateRequired(payload, fields) {
   const missing = fields.filter(field => {
     const value = payload[field];
@@ -135,9 +233,14 @@ function validateRequired(payload, fields) {
 }
 
 function createSupplier(data, payload) {
-  const missing = validateRequired(payload, ['name', 'contactName', 'phone', 'category', 'settlementCycle']);
+  const missing = validateRequired(payload, ['name', 'contactName', 'phone', 'categoryId', 'settlementCycle']);
   if (missing.length) {
     throw new Error(`缺少字段：${missing.join(', ')}`);
+  }
+
+  const categoryId = Number(payload.categoryId);
+  if (!isCategoryActive(data, categoryId)) {
+    throw new Error('所选品类不存在或已禁用');
   }
 
   const supplier = {
@@ -145,7 +248,8 @@ function createSupplier(data, payload) {
     name: String(payload.name).trim(),
     contactName: String(payload.contactName).trim(),
     phone: String(payload.phone).trim(),
-    category: String(payload.category).trim(),
+    categoryId,
+    category: getCategoryName(data, categoryId),
     settlementCycle: String(payload.settlementCycle).trim()
   };
   data.suppliers.push(supplier);
@@ -153,7 +257,7 @@ function createSupplier(data, payload) {
 }
 
 function createProduct(data, payload) {
-  const missing = validateRequired(payload, ['supplierId', 'name', 'category', 'unit', 'purchasePrice', 'salePrice', 'stock', 'minStock']);
+  const missing = validateRequired(payload, ['supplierId', 'name', 'categoryId', 'unit', 'purchasePrice', 'salePrice', 'stock', 'minStock']);
   if (missing.length) {
     throw new Error(`缺少字段：${missing.join(', ')}`);
   }
@@ -163,11 +267,17 @@ function createProduct(data, payload) {
     throw new Error('供应商不存在');
   }
 
+  const categoryId = Number(payload.categoryId);
+  if (!isCategoryActive(data, categoryId)) {
+    throw new Error('所选品类不存在或已禁用');
+  }
+
   const product = {
     id: nextId(data.products),
     supplierId,
     name: String(payload.name).trim(),
-    category: String(payload.category).trim(),
+    categoryId,
+    category: getCategoryName(data, categoryId),
     unit: String(payload.unit).trim(),
     purchasePrice: Number(payload.purchasePrice),
     salePrice: Number(payload.salePrice),
@@ -263,6 +373,129 @@ function createOrder(data, payload) {
   return enrichOrder(order, data);
 }
 
+function createCategory(data, payload) {
+  const name = String(payload.name || '').trim();
+  if (!name) {
+    throw new Error('品类名称不能为空');
+  }
+  if (data.categories.some(c => c.name === name)) {
+    throw new Error('品类名称已存在');
+  }
+
+  const category = {
+    id: nextId(data.categories),
+    name,
+    status: 'active',
+    createdAt: new Date().toISOString()
+  };
+  data.categories.push(category);
+  return category;
+}
+
+function toggleCategoryStatus(data, categoryId) {
+  const category = getCategoryById(data, categoryId);
+  if (!category) {
+    throw new Error('品类不存在');
+  }
+  category.status = category.status === 'active' ? 'disabled' : 'active';
+  return category;
+}
+
+function migrateCategoryData(data, payload) {
+  const mappings = payload.mappings || [];
+  let productCount = 0;
+  let supplierCount = 0;
+  const newMappings = [];
+
+  mappings.forEach(mapping => {
+    const sourceText = String(mapping.sourceText || '').trim();
+    const targetCategoryId = Number(mapping.targetCategoryId);
+
+    if (!sourceText || !targetCategoryId || !isCategoryActive(data, targetCategoryId)) {
+      return;
+    }
+
+    const targetCategoryName = getCategoryName(data, targetCategoryId);
+
+    data.products.forEach(product => {
+      if (product.category === sourceText && !product.categoryId) {
+        product.categoryId = targetCategoryId;
+        product.category = targetCategoryName;
+        productCount++;
+      }
+    });
+
+    data.suppliers.forEach(supplier => {
+      if (supplier.category === sourceText && !supplier.categoryId) {
+        supplier.categoryId = targetCategoryId;
+        supplier.category = targetCategoryName;
+        supplierCount++;
+      }
+    });
+
+    const existingMapping = data.categoryMappings.find(m => m.sourceText === sourceText);
+    if (!existingMapping) {
+      const newMapping = {
+        id: nextId(data.categoryMappings),
+        sourceText,
+        targetCategoryId,
+        createdAt: new Date().toISOString()
+      };
+      data.categoryMappings.push(newMapping);
+      newMappings.push(newMapping);
+    }
+  });
+
+  if (!data.__migrated) {
+    data.categories.forEach(category => {
+      data.products.forEach(product => {
+        if (product.category === category.name && !product.categoryId) {
+          product.categoryId = category.id;
+          productCount++;
+        }
+      });
+      data.suppliers.forEach(supplier => {
+        if (supplier.category === category.name && !supplier.categoryId) {
+          supplier.categoryId = category.id;
+          supplierCount++;
+        }
+      });
+    });
+    data.__migrated = true;
+  }
+
+  return {
+    productCount,
+    supplierCount,
+    newMappings
+  };
+}
+
+function getUnmappedCategories(data) {
+  const productCategories = new Set();
+  const supplierCategories = new Set();
+
+  data.products.forEach(product => {
+    if (!product.categoryId && product.category) {
+      productCategories.add(product.category);
+    }
+  });
+
+  data.suppliers.forEach(supplier => {
+    if (!supplier.categoryId && supplier.category) {
+      supplierCategories.add(supplier.category);
+    }
+  });
+
+  const allCategories = new Set([...productCategories, ...supplierCategories]);
+
+  return Array.from(allCategories).map(name => ({
+    name,
+    productCount: data.products.filter(p => p.category === name && !p.categoryId).length,
+    supplierCount: data.suppliers.filter(s => s.category === name && !s.categoryId).length
+  })).sort((a, b) => b.productCount - a.productCount);
+}
+
 function advanceOrder(data, orderId) {
   const order = data.orders.find(item => item.id === orderId);
   if (!order) {
@@ -306,18 +539,60 @@ async function handleApi(req, res, pathname) {
 
     if (req.method === 'GET' && pathname === '/api/bootstrap') {
       sendJson(res, 200, {
+        categories: data.categories,
+        categoryMappings: data.categoryMappings,
         suppliers: data.suppliers,
         products: data.products,
         leaders: data.leaders,
         orders: data.orders.map(order => enrichOrder(order, data)),
         summary: buildSummary(data),
-        pickingList: buildPickingList(data)
+        pickingList: buildPickingList(data),
+        pickingByCategory: buildPickingByCategory(data)
       });
       return;
     }
 
     if (req.method === 'GET' && pathname === '/api/summary') {
       sendJson(res, 200, buildSummary(data));
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/categories') {
+      sendJson(res, 200, data.categories);
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/categories') {
+      const payload = await parseBody(req);
+      const category = createCategory(data, payload);
+      writeData(data);
+      sendJson(res, 201, category);
+      return;
+    }
+
+    const categoryToggleMatch = pathname.match(/^\/api\/categories\/(\d+)\/toggle$/);
+    if (req.method === 'PATCH' && categoryToggleMatch) {
+      const category = toggleCategoryStatus(data, Number(categoryToggleMatch[1]));
+      writeData(data);
+      sendJson(res, 200, category);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/categories/unmapped') {
+      sendJson(res, 200, getUnmappedCategories(data));
+      return;
+    }
+
+    if (req.method === 'POST' && pathname === '/api/categories/migrate') {
+      const payload = await parseBody(req);
+      const result = migrateCategoryData(data, payload);
+      writeData(data);
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (req.method === 'GET' && pathname === '/api/picking-by-category') {
+      sendJson(res, 200, buildPickingByCategory(data));
       return;
     }
 

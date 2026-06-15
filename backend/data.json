@@ -1,10 +1,44 @@
 {
+  "categories": [
+    {
+      "id": 1,
+      "name": "蔬菜",
+      "status": "active",
+      "createdAt": "2024-01-01T00:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "name": "肉禽水产",
+      "status": "active",
+      "createdAt": "2024-01-01T00:00:00.000Z"
+    },
+    {
+      "id": 3,
+      "name": "乳品烘焙",
+      "status": "active",
+      "createdAt": "2024-01-01T00:00:00.000Z"
+    },
+    {
+      "id": 4,
+      "name": "水果",
+      "status": "active",
+      "createdAt": "2024-01-01T00:00:00.000Z"
+    },
+    {
+      "id": 5,
+      "name": "粮油调味",
+      "status": "active",
+      "createdAt": "2024-01-01T00:00:00.000Z"
+    }
+  ],
+  "categoryMappings": [],
   "suppliers": [
     {
       "id": 1,
       "name": "青禾蔬菜合作社",
       "contactName": "周青",
       "phone": "13800010001",
+      "categoryId": 1,
       "category": "蔬菜",
       "settlementCycle": "周结"
     },
@@ -13,6 +47,7 @@
       "name": "海湾冷链配送",
       "contactName": "林晓",
       "phone": "13800010002",
+      "categoryId": 2,
       "category": "肉禽水产",
       "settlementCycle": "半月结"
     },
@@ -21,6 +56,7 @@
       "name": "晨光乳品仓",
       "contactName": "许晨",
       "phone": "13800010003",
+      "categoryId": 3,
       "category": "乳品烘焙",
       "settlementCycle": "月结"
     }
@@ -30,6 +66,7 @@
       "id": 1,
       "supplierId": 1,
       "name": "本地番茄 2斤装",
+      "categoryId": 1,
       "category": "蔬菜",
       "unit": "份",
       "purchasePrice": 6.8,
@@ -42,6 +79,7 @@
       "id": 2,
       "supplierId": 1,
       "name": "有机生菜 500g",
+      "categoryId": 1,
       "category": "蔬菜",
       "unit": "份",
       "purchasePrice": 4.2,
@@ -54,6 +92,7 @@
       "id": 3,
       "supplierId": 2,
       "name": "冷鲜鸡腿 1kg",
+      "categoryId": 2,
       "category": "肉禽水产",
       "unit": "份",
       "purchasePrice": 18,
@@ -66,6 +105,7 @@
       "id": 4,
       "supplierId": 3,
       "name": "原味酸奶 12杯",
+      "categoryId": 3,
       "category": "乳品烘焙",
       "unit": "箱",
       "purchasePrice": 28,

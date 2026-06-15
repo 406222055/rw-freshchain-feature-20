@@ -1,17 +1,36 @@
+CREATE TABLE categories (
+  id INTEGER PRIMARY KEY,
+  name VARCHAR(80) NOT NULL UNIQUE,
+  status VARCHAR(20) NOT NULL DEFAULT 'active',
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT ck_categories_status CHECK (status IN ('active', 'disabled'))
+);
+
+CREATE TABLE category_mappings (
+  id INTEGER PRIMARY KEY,
+  source_text VARCHAR(80) NOT NULL UNIQUE,
+  target_category_id INTEGER NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_mappings_category FOREIGN KEY (target_category_id) REFERENCES categories(id)
+);
+
 CREATE TABLE suppliers (
   id INTEGER PRIMARY KEY,
   name VARCHAR(120) NOT NULL,
   contact_name VARCHAR(60) NOT NULL,
   phone VARCHAR(30) NOT NULL,
+  category_id INTEGER,
   category VARCHAR(80) NOT NULL,
   settlement_cycle VARCHAR(40) NOT NULL,
-  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_suppliers_category FOREIGN KEY (category_id) REFERENCES categories(id)
 );
 
 CREATE TABLE products (
   id INTEGER PRIMARY KEY,
   supplier_id INTEGER NOT NULL,
   name VARCHAR(120) NOT NULL,
+  category_id INTEGER,
   category VARCHAR(80) NOT NULL,
   unit VARCHAR(30) NOT NULL,
   purchase_price DECIMAL(10, 2) NOT NULL,
@@ -21,6 +40,7 @@ CREATE TABLE products (
   status VARCHAR(20) NOT NULL DEFAULT 'active',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_products_supplier FOREIGN KEY (supplier_id) REFERENCES suppliers(id),
+  CONSTRAINT fk_products_category FOREIGN KEY (category_id) REFERENCES categories(id),
   CONSTRAINT ck_products_status CHECK (status IN ('active', 'inactive'))
 );
 
@@ -69,16 +89,23 @@ CREATE TABLE order_items (
 CREATE INDEX idx_order_items_order_id ON order_items(order_id);
 CREATE INDEX idx_order_items_product_id ON order_items(product_id);
 
-INSERT INTO suppliers (id, name, contact_name, phone, category, settlement_cycle) VALUES
-(1, '青禾蔬菜合作社', '周青', '13800010001', '蔬菜', '周结'),
-(2, '海湾冷链配送', '林晓', '13800010002', '肉禽水产', '半月结'),
-(3, '晨光乳品仓', '许晨', '13800010003', '乳品烘焙', '月结');
+INSERT INTO categories (id, name, status) VALUES
+(1, '蔬菜', 'active'),
+(2, '肉禽水产', 'active'),
+(3, '乳品烘焙', 'active'),
+(4, '水果', 'active'),
+(5, '粮油调味', 'active');
 
-INSERT INTO products (id, supplier_id, name, category, unit, purchase_price, sale_price, stock, min_stock, status) VALUES
-(1, 1, '本地番茄 2斤装', '蔬菜', '份', 6.80, 9.90, 120, 30, 'active'),
-(2, 1, '有机生菜 500g', '蔬菜', '份', 4.20, 6.90, 80, 25, 'active'),
-(3, 2, '冷鲜鸡腿 1kg', '肉禽水产', '份', 18.00, 25.90, 45, 20, 'active'),
-(4, 3, '原味酸奶 12杯', '乳品烘焙', '箱', 28.00, 39.90, 18, 20, 'active');
+INSERT INTO suppliers (id, name, contact_name, phone, category_id, category, settlement_cycle) VALUES
+(1, '青禾蔬菜合作社', '周青', '13800010001', 1, '蔬菜', '周结'),
+(2, '海湾冷链配送', '林晓', '13800010002', 2, '肉禽水产', '半月结'),
+(3, '晨光乳品仓', '许晨', '13800010003', 3, '乳品烘焙', '月结');
+
+INSERT INTO products (id, supplier_id, name, category_id, category, unit, purchase_price, sale_price, stock, min_stock, status) VALUES
+(1, 1, '本地番茄 2斤装', 1, '蔬菜', '份', 6.80, 9.90, 120, 30, 'active'),
+(2, 1, '有机生菜 500g', 1, '蔬菜', '份', 4.20, 6.90, 80, 25, 'active'),
+(3, 2, '冷鲜鸡腿 1kg', 2, '肉禽水产', '份', 18.00, 25.90, 45, 20, 'active'),
+(4, 3, '原味酸奶 12杯', 3, '乳品烘焙', '箱', 28.00, 39.90, 18, 20, 'active');
 
 INSERT INTO leaders (id, name, community, phone, address) VALUES
 (1, '李芳', '锦绣花园', '13900020001', '锦绣花园北门自提点'),

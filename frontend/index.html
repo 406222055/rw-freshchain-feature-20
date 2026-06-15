@@ -17,6 +17,7 @@
         <button class="tab" data-view="products">商品</button>
         <button class="tab" data-view="orders">订单</button>
         <button class="tab" data-view="partners">档案</button>
+        <button class="tab" data-view="categories">品类管理</button>
       </nav>
     </header>
 
@@ -35,6 +36,7 @@
                   <tr>
                     <th>商品</th>
                     <th>供应商</th>
+                    <th>品类</th>
                     <th>数量</th>
                     <th>订单数</th>
                   </tr>
@@ -44,13 +46,23 @@
             </div>
           </section>
 
-          <section class="panel">
-            <div class="panel-head">
-              <h2>库存预警</h2>
-              <span>低于或等于安全库存</span>
-            </div>
-            <div class="stack" id="stockAlerts"></div>
-          </section>
+          <div class="side-stack">
+            <section class="panel">
+              <div class="panel-head">
+                <h2>库存预警</h2>
+                <span>低于或等于安全库存</span>
+              </div>
+              <div class="stack" id="stockAlerts"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h2>品类分布</h2>
+                <span>按标准品类统计在售商品</span>
+              </div>
+              <div class="stack" id="categoryDistribution"></div>
+            </section>
+          </div>
         </div>
       </section>
 
@@ -64,7 +76,7 @@
             <form id="productForm" class="form">
               <label>供应商<select name="supplierId" required></select></label>
               <label>商品名称<input name="name" required placeholder="例：脆甜苹果 5斤装" /></label>
-              <label>品类<input name="category" required placeholder="例：水果" /></label>
+              <label>品类<select name="categoryId" required></select></label>
               <label>单位<input name="unit" required placeholder="例：份" /></label>
               <div class="inline">
                 <label>采购价<input name="purchasePrice" required type="number" min="0" step="0.01" /></label>
@@ -127,7 +139,7 @@
               <label>供应商名称<input name="name" required /></label>
               <label>联系人<input name="contactName" required /></label>
               <label>联系电话<input name="phone" required /></label>
-              <label>供货品类<input name="category" required /></label>
+              <label>供货品类<select name="categoryId" required></select></label>
               <label>结算周期<input name="settlementCycle" required placeholder="例：周结" /></label>
               <button type="submit">保存供应商</button>
             </form>
@@ -160,6 +172,60 @@
               <h2>团长列表</h2>
             </div>
             <div class="stack" id="leaderList"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="categories" class="view">
+        <div class="layout form-grid">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>新增品类</h2>
+              <span>添加新的标准品类</span>
+            </div>
+            <form id="categoryForm" class="form">
+              <label>品类名称<input name="name" required placeholder="例：休闲食品" /></label>
+              <button type="submit">保存品类</button>
+            </form>
+          </section>
+
+          <section class="panel wide">
+            <div class="panel-head">
+              <h2>品类列表</h2>
+              <span>禁用的品类不允许新增商品</span>
+            </div>
+            <div class="stack" id="categoryList"></div>
+          </section>
+        </div>
+
+        <div class="layout two lower">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>未映射历史品类</h2>
+              <span>历史自由文本数据需要映射到标准品类</span>
+            </div>
+            <div class="stack" id="unmappedList"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>数据迁移</h2>
+              <span>将历史品类数据归入标准品类</span>
+            </div>
+            <form id="migrateForm" class="form">
+              <label>源品类名称
+                <select name="sourceText" id="sourceSelect">
+                  <option value="">请先选择未映射品类</option>
+                </select>
+              </label>
+              <label>目标标准品类
+                <select name="targetCategoryId" id="targetCategorySelect">
+                  <option value="">请选择目标品类</option>
+                </select>
+              </label>
+              <button type="submit">迁移数据</button>
+              <button type="button" class="secondary" id="autoMigrateBtn">一键自动迁移（名称匹配）</button>
+            </form>
           </section>
         </div>
       </section>

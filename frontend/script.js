@@ -1,10 +1,14 @@
 const state = {
+  categories: [],
+  categoryMappings: [],
   suppliers: [],
   products: [],
   leaders: [],
   orders: [],
   summary: {},
-  pickingList: []
+  pickingList: [],
+  pickingByCategory: [],
+  unmappedCategories: []
 };
 
 const statusTone = {
@@ -52,7 +56,31 @@ function formPayload(form) {
 async function loadData() {
   const payload = await request('/api/bootstrap');
   Object.assign(state, payload);
+  try {
+    const unmapped = await request('/api/categories/unmapped');
+    state.unmappedCategories = unmapped;
+  } catch (e) {
+    state.unmappedCategories = [];
+  }
   render();
+}
+
+function activeCategoryOptions() {
+  return state.categories
+    .filter(c => c.status === 'active')
+    .map(c => `<option value="${c.id}">${c.name}</option>`)
+    .join('');
+}
+
+function allCategoryOptions() {
+  return state.categories
+    .map(c => `<option value="${c.id}" ${c.status === 'disabled' ? 'disabled' : ''}>${c.name}${c.status === 'disabled' ? '（已禁用）' : ''}</option>`)
+    .join('');
+}
+
+function categoryName(categoryId) {
+  const cat = state.categories.find(c => c.id === Number(categoryId));
+  return cat ? cat.name : '未分类';
 }
 
 function supplierName(id) {
@@ -73,6 +101,16 @@ function renderSelects() {
   const leaderOptions = state.leaders
     .map(item => `<option value="${item.id}">${item.name}｜${item.community}</option>`)
     .join('');
+  const categoryOptions = activeCategoryOptions();
+
+  const productCategorySelect = $('[name="categoryId"]', $('#productForm'));
+  if (productCategorySelect) {
+    productCategorySelect.innerHTML = categoryOptions;
+  }
+  const supplierCategorySelect = $('[name="categoryId"]', $('#supplierForm'));
+  if (supplierCategorySelect) {
+    supplierCategorySelect.innerHTML = categoryOptions;
+  }
 
   $('[name="supplierId"]', $('#productForm')).innerHTML = supplierOptions;
   $('[name="leaderId"]', $('#orderForm')).innerHTML = leaderOptions;
@@ -83,6 +121,19 @@ function renderSelects() {
       select.value = currentValue;
     }
   });
+
+  const targetSelect = $('#targetCategorySelect');
+  if (targetSelect) {
+    targetSelect.innerHTML = `<option value="">请选择目标品类</option>${categoryOptions}`;
+  }
+
+  const sourceSelect = $('#sourceSelect');
+  if (sourceSelect) {
+    const unmappedOptions = state.unmappedCategories.length
+      ? state.unmappedCategories.map(c => `<option value="${c.name}">${c.name}（${c.productCount}个商品 / ${c.supplierCount}个供应商）</option>`).join('')
+      : '<option value="">暂无未映射品类</option>';
+    sourceSelect.innerHTML = unmappedOptions;
+  }
 }
 
 function renderMetrics() {
@@ -106,13 +157,14 @@ function renderPicking() {
             <tr>
               <td>${item.productName}</td>
               <td>${item.supplierName}</td>
+              <td><span class="pill blue">${item.category || '未分类'}</span></td>
               <td>${item.quantity} ${item.unit}</td>
               <td>${item.orderCount}</td>
             </tr>
           `
         )
         .join('')
-    : '<tr><td colspan="4">暂无待分拣商品</td></tr>';
+    : '<tr><td colspan="5">暂无待分拣商品</td></tr>';
 }
 
 function renderStockAlerts() {
@@ -186,7 +238,7 @@ function renderPartners() {
       supplier => `
         <article class="list-item">
           <h3>${supplier.name}</h3>
-          <p>${supplier.contactName}｜${supplier.phone}｜${supplier.category}｜${supplier.settlementCycle}</p>
+          <p>${supplier.contactName}｜${supplier.phone}｜${supplier.category || '未分类'}｜${supplier.settlementCycle}</p>
         </article>
       `
     )
@@ -202,6 +254,77 @@ function renderPartners() {
       `
     )
     .join('');
+}
+
+function renderCategories() {
+  const categoryList = $('#categoryList');
+  if (!categoryList) return;
+
+  categoryList.innerHTML = state.categories.length
+    ? state.categories
+        .map(
+          cat => `
+            <article class="list-item">
+              <div>
+                <h3>${cat.name}</h3>
+                <p>
+                  <span class="pill ${cat.status === 'active' ? 'green' : 'red'}">${cat.status === 'active' ? '启用' : '已禁用'}</span>
+                  ${state.products.filter(p => p.categoryId === cat.id).length} 个商品
+                  ｜${state.suppliers.filter(s => s.categoryId === cat.id).length} 个供应商
+                </p>
+              </div>
+              <button data-toggle-category="${cat.id}" class="secondary">
+                ${cat.status === 'active' ? '禁用' : '启用'}
+              </button>
+            </article>
+          `
+        )
+        .join('')
+    : '<div class="empty">暂无品类</div>';
+}
+
+function renderUnmappedCategories() {
+  const unmappedList = $('#unmappedList');
+  if (!unmappedList) return;
+
+  unmappedList.innerHTML = state.unmappedCategories.length
+    ? state.unmappedCategories
+        .map(
+          cat => `
+            <article class="list-item">
+              <h3>${cat.name}</h3>
+              <p>${cat.productCount} 个商品｜${cat.supplierCount} 个供应商</p>
+            </article>
+          `
+        )
+        .join('')
+    : '<div class="empty">所有数据均已映射到标准品类</div>';
+}
+
+function renderCategoryDistribution() {
+  const el = $('#categoryDistribution');
+  if (!el) return;
+
+  const distribution = state.summary.categoryDistribution || [];
+  const total = distribution.reduce((sum, item) => sum + item.productCount, 0);
+
+  el.innerHTML = distribution.length
+    ? distribution
+        .map(
+          item => `
+            <article class="list-item">
+              <div>
+                <h3>${item.categoryName || '未分类'}</h3>
+                <p>${item.productCount} 个商品${total ? `（占比 ${((item.productCount / total) * 100).toFixed(1)}%）` : ''}</p>
+              </div>
+              <div class="meta">
+                <span class="pill green">${item.productCount}</span>
+              </div>
+            </article>
+          `
+        )
+        .join('')
+    : '<div class="empty">暂无品类数据</div>';
 }
 
 function addOrderItem() {
@@ -233,9 +356,12 @@ function render() {
   renderMetrics();
   renderPicking();
   renderStockAlerts();
+  renderCategoryDistribution();
   renderProducts();
   renderOrders();
   renderPartners();
+  renderCategories();
+  renderUnmappedCategories();
 }
 
 function bindTabs() {
@@ -249,13 +375,113 @@ function bindTabs() {
   });
 }
 
+function bindCategoryEvents() {
+  const categoryForm = $('#categoryForm');
+  if (categoryForm) {
+    categoryForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      try {
+        await request('/api/categories', {
+          method: 'POST',
+          body: JSON.stringify(formPayload(event.currentTarget))
+        });
+        event.currentTarget.reset();
+        await loadData();
+        toast('品类已保存');
+      } catch (error) {
+        toast(error.message);
+      }
+    });
+  }
+
+  const categoryList = $('#categoryList');
+  if (categoryList) {
+    categoryList.addEventListener('click', async event => {
+      const id = event.target.dataset.toggleCategory;
+      if (!id) return;
+      try {
+        await request(`/api/categories/${id}/toggle`, { method: 'PATCH' });
+        await loadData();
+        toast('品类状态已更新');
+      } catch (error) {
+        toast(error.message);
+      }
+    });
+  }
+
+  const migrateForm = $('#migrateForm');
+  if (migrateForm) {
+    migrateForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      try {
+        const formData = formPayload(event.currentTarget);
+        if (!formData.sourceText || !formData.targetCategoryId) {
+          toast('请选择源品类和目标品类');
+          return;
+        }
+        const result = await request('/api/categories/migrate', {
+          method: 'POST',
+          body: JSON.stringify({
+            mappings: [{
+              sourceText: formData.sourceText,
+              targetCategoryId: Number(formData.targetCategoryId)
+            }]
+          })
+        });
+        await loadData();
+        toast(`迁移完成：${result.productCount} 个商品，${result.supplierCount} 个供应商`);
+      } catch (error) {
+        toast(error.message);
+      }
+    });
+  }
+
+  const autoMigrateBtn = $('#autoMigrateBtn');
+  if (autoMigrateBtn) {
+    autoMigrateBtn.addEventListener('click', async () => {
+      try {
+        const mappings = [];
+        state.unmappedCategories.forEach(unmapped => {
+          const matched = state.categories.find(
+            c => c.status === 'active' && c.name === unmapped.name
+          );
+          if (matched) {
+            mappings.push({
+              sourceText: unmapped.name,
+              targetCategoryId: matched.id
+            });
+          }
+        });
+
+        if (mappings.length === 0) {
+          toast('没有可自动匹配的品类');
+          return;
+        }
+
+        const result = await request('/api/categories/migrate', {
+          method: 'POST',
+          body: JSON.stringify({ mappings })
+        });
+        await loadData();
+        toast(`自动迁移完成：${result.productCount} 个商品，${result.supplierCount} 个供应商`);
+      } catch (error) {
+        toast(error.message);
+      }
+    });
+  }
+}
+
 function bindForms() {
+  bindCategoryEvents();
+
   $('#supplierForm').addEventListener('submit', async event => {
     event.preventDefault();
     try {
+      const payload = formPayload(event.currentTarget);
+      payload.categoryId = Number(payload.categoryId);
       await request('/api/suppliers', {
         method: 'POST',
-        body: JSON.stringify(formPayload(event.currentTarget))
+        body: JSON.stringify(payload)
       });
       event.currentTarget.reset();
       await loadData();
@@ -283,9 +509,12 @@ function bindForms() {
   $('#productForm').addEventListener('submit', async event => {
     event.preventDefault();
     try {
+      const payload = formPayload(event.currentTarget);
+      payload.categoryId = Number(payload.categoryId);
+      payload.supplierId = Number(payload.supplierId);
       await request('/api/products', {
         method: 'POST',
-        body: JSON.stringify(formPayload(event.currentTarget))
+        body: JSON.stringify(payload)
       });
       event.currentTarget.reset();
       await loadData();

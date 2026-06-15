@@ -167,6 +167,15 @@ main {
   grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.65fr);
 }
 
+.side-stack {
+  display: grid;
+  gap: 18px;
+}
+
+.side-stack .panel {
+  min-height: auto;
+}
+
 .layout.form-grid {
   grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
 }
@@ -320,6 +329,18 @@ select:focus {
 .list-item,
 .order-card {
   padding: 14px;
+}
+
+.list-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.list-item > div:first-child {
+  flex: 1;
+  min-width: 0;
 }
 
 .list-item p,

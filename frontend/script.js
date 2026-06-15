@@ -153,15 +153,21 @@ function renderPicking() {
   $('#pickingRows').innerHTML = state.pickingList.length
     ? state.pickingList
         .map(
-          item => `
+          item => {
+            const category = state.categories.find(c => c.id === Number(item.categoryId));
+            const categoryDisabled = category && category.status === 'disabled';
+            return `
             <tr>
               <td>${item.productName}</td>
               <td>${item.supplierName}</td>
-              <td><span class="pill blue">${item.category || '未分类'}</span></td>
+              <td>
+                <span class="pill ${categoryDisabled ? 'red' : 'blue'}">${item.category || '未分类'}${categoryDisabled ? '（已禁用）' : ''}</span>
+              </td>
               <td>${item.quantity} ${item.unit}</td>
               <td>${item.orderCount}</td>
             </tr>
-          `
+          `;
+          }
         )
         .join('')
     : '<tr><td colspan="5">暂无待分拣商品</td></tr>';
@@ -186,17 +192,21 @@ function renderStockAlerts() {
 function renderProducts() {
   $('#productCards').innerHTML = state.products
     .map(
-      product => `
+      product => {
+        const category = state.categories.find(c => c.id === Number(product.categoryId));
+        const categoryDisabled = category && category.status === 'disabled';
+        return `
         <article class="card">
           <h3>${product.name}</h3>
-          <p>${supplierName(product.supplierId)}｜${product.category}</p>
+          <p>${supplierName(product.supplierId)}｜${product.category}${categoryDisabled ? ' <span class="pill red">品类已禁用</span>' : ''}</p>
           <div class="meta">
             <span class="pill green">团购价 ${money(product.salePrice)}</span>
             <span class="pill">采购价 ${money(product.purchasePrice)}</span>
             <span class="pill ${product.stock <= product.minStock ? 'red' : 'blue'}">库存 ${product.stock} ${product.unit}</span>
           </div>
         </article>
-      `
+      `;
+      }
     )
     .join('');
 }
@@ -235,12 +245,18 @@ function renderOrders() {
 function renderPartners() {
   $('#supplierList').innerHTML = state.suppliers
     .map(
-      supplier => `
+      supplier => {
+        const category = state.categories.find(c => c.id === Number(supplier.categoryId));
+        const categoryDisabled = category && category.status === 'disabled';
+        return `
         <article class="list-item">
-          <h3>${supplier.name}</h3>
-          <p>${supplier.contactName}｜${supplier.phone}｜${supplier.category || '未分类'}｜${supplier.settlementCycle}</p>
+          <div>
+            <h3>${supplier.name}</h3>
+            <p>${supplier.contactName}｜${supplier.phone}｜${supplier.category || '未分类'}${categoryDisabled ? ' <span class="pill red">品类已禁用</span>' : ''}｜${supplier.settlementCycle}</p>
+          </div>
         </article>
-      `
+      `;
+      }
     )
     .join('');
 
@@ -248,8 +264,10 @@ function renderPartners() {
     .map(
       leader => `
         <article class="list-item">
-          <h3>${leader.name} · ${leader.community}</h3>
-          <p>${leader.phone}｜${leader.address}</p>
+          <div>
+            <h3>${leader.name} · ${leader.community}</h3>
+            <p>${leader.phone}｜${leader.address}</p>
+          </div>
         </article>
       `
     )
@@ -311,17 +329,21 @@ function renderCategoryDistribution() {
   el.innerHTML = distribution.length
     ? distribution
         .map(
-          item => `
+          item => {
+            const category = state.categories.find(c => c.id === Number(item.categoryId));
+            const categoryDisabled = category && category.status === 'disabled';
+            return `
             <article class="list-item">
               <div>
-                <h3>${item.categoryName || '未分类'}</h3>
+                <h3>${item.categoryName || '未分类'}${categoryDisabled ? ' <span class="pill red">已禁用</span>' : ''}</h3>
                 <p>${item.productCount} 个商品${total ? `（占比 ${((item.productCount / total) * 100).toFixed(1)}%）` : ''}</p>
               </div>
               <div class="meta">
-                <span class="pill green">${item.productCount}</span>
+                <span class="pill ${categoryDisabled ? 'red' : 'green'}">${item.productCount}</span>
               </div>
             </article>
-          `
+          `;
+          }
         )
         .join('')
     : '<div class="empty">暂无品类数据</div>';
